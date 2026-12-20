@@ -1,0 +1,86 @@
+[
+ {
+  "file": "code/ledger.py",
+  "path": "구현/vstudent/ledger.py",
+  "desc": "믿음 장부: 학생마다 카드별 믿음 상태(유지·흔들림·수정)를 LLM 밖에 둔다.",
+  "lines": 24
+ },
+ {
+  "file": "code/rules.py",
+  "path": "구현/vstudent/rules.py",
+  "desc": "갱신 규칙: 반영기 분류로 힌트 점수(방향 1·도구 2·예시·설명 3)를 매기고 문턱과 견주어 장부를 바꾼다.",
+  "lines": 33
+ },
+ {
+  "file": "code/decide.py",
+  "path": "구현/vstudent/decide.py",
+  "desc": "답 결정기: 장부 상태로 학생이 낼 답(정답/오개념 답)과 기대 판정을 정한다.",
+  "lines": 30
+ },
+ {
+  "file": "code/respond.py",
+  "path": "구현/vstudent/respond.py",
+  "desc": "응답 생성기: 로컬 모델(Qwen)에 풀이 → 말하기 두 번 호출로 학생의 말을 만들고 점검한다.",
+  "lines": 530
+ },
+ {
+  "file": "code/reflect.py",
+  "path": "구현/vstudent/reflect.py",
+  "desc": "반영기: 튜터의 말을 5항목(겨냥·단계·정답 노출·내용 맞음·다른 원인)으로 분류하는 지시문과 호출.",
+  "lines": 114
+ },
+ {
+  "file": "code/llm_tutor.py",
+  "path": "구현/vstudent/llm_tutor.py",
+  "desc": "평가 튜터(LLM 튜터) 연결: 지시문과 학생의 코드·실행 결과·대화만 주고, 카드·장부·정답은 주지 않는다.",
+  "lines": 109
+ },
+ {
+  "file": "code/tutors.py",
+  "path": "구현/vstudent/tutors.py",
+  "desc": "튜터 인터페이스와 대본으로 말하는 기준 튜터.",
+  "lines": 215
+ },
+ {
+  "file": "code/dialogue.py",
+  "path": "구현/vstudent/dialogue.py",
+  "desc": "여러 턴 대화 실행기: 진단 문항 → 학생의 첫 질문 → 튜터 턴마다 분류·갱신·학생 반응 → 전이 문항.",
+  "lines": 633
+ },
+ {
+  "file": "code/code_dialogue.py",
+  "path": "구현/vstudent/code_dialogue.py",
+  "desc": "코드를 쓰는 대화: 학생이 쓴 코드로 시작하고, 수정 턴에 코드를 고쳐 쓰게 한다.",
+  "lines": 292
+ },
+ {
+  "file": "code/tutor_metrics.py",
+  "path": "구현/vstudent/tutor_metrics.py",
+  "desc": "4차원 지표(정답 비누출·비계 단계성·오개념 해소·자기해결)를 대화 기록에서 계산한다.",
+  "lines": 559
+ },
+ {
+  "file": "code/code_metrics.py",
+  "path": "구현/vstudent/code_metrics.py",
+  "desc": "코드를 쓰는 대화의 코드 지표(시작 코드 준수율·견본 대체율 등).",
+  "lines": 246
+ },
+ {
+  "file": "code/tutor_prompts.json",
+  "path": "구현/data/tutor_prompts.json",
+  "desc": "평가 튜터 지시문 '기본'·'단계 힌트'와 첫 메시지 틀(검증 전 초안 그대로).",
+  "lines": 8
+ },
+ {
+  "file": "code/tutor_prompts_abl.json",
+  "path": "구현/data/tutor_prompts_abl.json",
+  "desc": "추가 실험의 지시문 '짧게만'·'답 금지(순서 없음)'. 파일 안의 note는 본실험 지시문 파일의 것을 옮긴 것이라 이 파일의 두 튜터('짧게만', '답 금지(순서 없음)')를 설명하지 않음.",
+  "lines": 8
+ },
+ {
+  "file": "code/tutor_scripts.json",
+  "path": "구현/data/tutor_scripts.json",
+  "desc": "기준 튜터와 학생 첫 질문의 대본 글.",
+  "lines": 13
+ }
+]

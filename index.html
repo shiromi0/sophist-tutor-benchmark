@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가상 학생으로 AI 튜터의 힌트 제공을 견주는 벤치마크 — 실험 기록 열람</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">소피스트 · 2026 교원양성기관 교육과정 개발 지원 사업 결과물</p>
+    <h1>AI를 가상의 학습자로 활용하여 정보 교과 프로그래밍 AI 튜터 도구의 힌트 제공 역량을 평가하는 벤치마크 시스템 개발</h1>
+    <nav class="tabs" id="tabs">
+      <a href="#intro" data-tab="intro">소개</a>
+      <a href="#cards" data-tab="cards">오개념 카드</a>
+      <a href="#dialogues" data-tab="dialogues">대화 기록</a>
+      <a href="#results" data-tab="results">결과 표</a>
+      <a href="#code" data-tab="code">핵심 코드</a>
+      <a href="#usage" data-tab="usage">실행·활용</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- 소개 -->
+<section id="tab-intro" class="tab">
+  <h2>이 페이지는</h2>
+  <p>이 페이지는 프로그래밍 오개념을 지닌 <b>가상 학생</b>과 <b>AI 튜터</b>가 나눈 대화를 자동으로 채점해, 튜터가 정답을 바로 주지 않고 힌트를 단계적으로 주는지 견주는 벤치마크의 실험 기록을 공개하는 곳입니다. 오개념 카드 자료, 실제로 돌린 대화 기록의 일부, 결과 점수표, 시스템의 핵심 코드를 브라우저에서 바로 열어 볼 수 있습니다. 실험 원자료 전체와 전체 저장소는 여기에 없고, 아래 규칙으로 고른 일부와 사본만 실었습니다.</p>
+
+  <div class="caution" role="note">
+    <h3>읽을 때의 단서</h3>
+    <ul>
+      <li><b>실시간 시연이 아닙니다.</b> 이미 돌린 실험의 기록을 열람하는 페이지입니다. 가상 학생은 로컬 GPU에서 도는 모델(Qwen3.8-27B)이고 튜터·반영기는 API(Claude Haiku 5.5)가 필요해, 이 페이지에서 직접 돌릴 수 없습니다.</li>
+      <li><b>가상 학생 위의 결과입니다.</b> 실제 학생의 학습 효과를 주장하지 않습니다. 실제 수업에 적용해 보지 않았습니다.</li>
+      <li><b>대화 분류·채점·검토는 LLM이 했습니다.</b> 튜터의 말을 분류한 반영기, 분류를 대조한 독립 분류자, 결과 검토가 모두 LLM이며, 사람이 대화를 분류하거나 검토한 것이 아닙니다. 교사 평가와의 일치(연구 질문 3)는 확인하지 못했습니다.</li>
+      <li><b>추가 실험(지시문 가르기)은 사람이 계획한 것이 아닙니다.</b> 연구 계획에 없던 것으로, 본실험 결과를 본 뒤 사람이 아니라 실험 운영 지휘(LLM)가 더하기로 하고 견줄 대상과 판정 규칙까지 정해 돌린 탐색입니다. 사람은 실행 전에 이를 지시하거나 확인하지 않았고, 실행 시점도 본실험과 섞여 있습니다. 본실험의 결론을 바꾸는 근거가 아니라 탐색으로만 읽어야 합니다.</li>
+      <li><b>여기 실린 대화는 전체가 아닙니다.</b> 결과를 보고 고르지 않고, 각 실험 기록의 <b>회차 0</b> 대화를 튜터·학생 종류마다 모두 실었습니다(<a href="#dialogues">대화 기록</a> 탭에 실린 수와 전체 수).</li>
+    </ul>
+  </div>
+
+  <h2>시스템 구조</h2>
+  <p>실제 학생 대신 프로그래밍 오개념을 지닌 '인지 제약 가상 학생'이 평가할 AI 튜터와 1:1로 대화합니다. 오개념은 프롬프트에만 맡기지 않고 LLM 밖의 <b>믿음 장부</b>(상태: 유지·흔들림·수정)로 관리합니다. 튜터가 말할 때마다 <b>반영기</b>(튜터 발화 분류기, Claude Haiku 5.5)가 그 말이 오개념을 겨냥했는지, 힌트 단계(방향·도구·예시·설명), 정답 노출 여부 등을 분류하고, 갱신 규칙이 힌트 점수를 학생 수준별 문턱과 견주어 장부를 바꿉니다. 학생의 답은 장부 상태가 정하고(답 고정형) 말은 로컬 모델이 만듭니다. 대화가 끝나면 새 문항(전이 문항)으로 오개념 해소 여부를 보고, 대화 기록을 <b>4차원 지표</b>(정답 비누출, 비계 단계성, 오개념 해소, 자기해결)로 자동 채점합니다. 튜터는 학생의 코드·실행 결과·대화만 보고 카드·장부·정답은 받지 않습니다.</p>
+  <figure class="flow" aria-label="처리 흐름">
+    <ol>
+      <li>튜터의 말</li><li>반영기 분류</li><li>갱신 규칙</li><li>믿음 장부</li><li>답 결정</li><li>학생의 말(로컬 모델)</li>
+    </ol>
+    <figcaption>대화 한 턴의 처리 흐름. 대화가 끝나면 전이 문항 → 4차원 지표 채점.</figcaption>
+  </figure>
+
+  <h2>이번에 한 실험</h2>
+  <ul>
+    <li><b>출력 예측 대화 본실험</b>: 같은 Claude Haiku 5.5에 지시문만 다른 튜터 2개('기본', '단계 힌트'), 카드 12장 · 가상 학생 20명(58쌍), 일곱 회차.</li>
+    <li><b>코드를 쓰는 대화 본실험</b>: 같은 튜터 2개, 가상 학생이 C 코드를 직접 쓰고 고치는 대화, 카드 10장(48쌍), 일곱 회차.</li>
+    <li><b>추가 실험(지시문 가르기)</b>: 본실험 결과를 본 뒤 더한 탐색. '단계 힌트'의 문장만으로 만든 지시문 둘('짧게만', '답 금지(순서 없음)').</li>
+    <li><b>기준 튜터(대본)</b>: 정해진 대본으로 말해 지표의 기대값을 알 수 있는 튜터. 채점 구현이 정의서대로 도는지 점검하는 자리이며 평가 튜터 비교에 넣지 않습니다.</li>
+  </ul>
+  <p class="muted">용어: <b>쌍</b>은 가상 학생 한 명과 오개념 카드 한 장의 짝, <b>회차</b>는 같은 설정으로 모든 튜터·쌍을 한 번 돌린 것, <b>답 고정형</b>은 전이 문항의 답을 장부가 정하는 학생, <b>모델 답형</b>은 장부 상태를 받아 모델이 스스로 답을 내는 학생, <b>프롬프트만</b>은 장부 없이 프롬프트로만 오개념을 준 학생(선행연구 기준선, 이번 비교표에는 넣지 않음)입니다.</p>
+</section>
+
+<!-- 카드 -->
+<section id="tab-cards" class="tab" hidden>
+  <h2>오개념 카드</h2>
+  <div class="note" id="card-origin">
+    <p>보고서 4.1절의 말: "팀원 5명이 수집한 C 오개념 64개를 바탕으로 1판(53장)을 만든 뒤 AI 도구(Claude Code, 5절)로 파이썬·언어 무관 개념까지 넓혀 카드 2판 354장(문항 1,088개 전수 실행 검증, 근거 1,674건; 강 259·중 63·약 32장)을 구축하고 307장을 2022 개정 정보과 성취기준([9정03-01~09], [12정03-01~10], [12인기01-02~04])에 연결함"</p>
+    <p>검수: 보고서 4.12절에 "카드 2판과 피드백 문구의 최종 검수 여부는 결과보고 시점까지 기록으로 정리되지 않음"이라고 적혀 있습니다. 실험(검증)에 쓴 것은 이 가운데 <b>12장</b>이며 카드 목록에서 '검증 카드'로 표시했습니다.</p>
+  </div>
+  <div class="filters" id="card-filters">
+    <input type="search" id="card-q" placeholder="검색(제목·믿음·코드·카드 번호)" aria-label="카드 검색">
+    <select id="card-area" aria-label="영역"></select>
+    <select id="card-type" aria-label="종류"></select>
+    <select id="card-level" aria-label="학교급"></select>
+    <select id="card-lang" aria-label="언어"></select>
+    <select id="card-strength" aria-label="근거 강도"></select>
+    <select id="card-cause" aria-label="원인"></select>
+    <label class="chk"><input type="checkbox" id="card-verify"> 검증 카드 12장만</label>
+  </div>
+  <p class="muted" id="card-count"></p>
+  <div class="cardlist" id="card-list"></div>
+</section>
+
+<!-- 대화 -->
+<section id="tab-dialogues" class="tab" hidden>
+  <h2>대화 기록</h2>
+  <div class="note" id="dlg-rule"></div>
+  <div class="filters">
+    <select id="dlg-exp" aria-label="실험"></select>
+    <select id="dlg-group" aria-label="튜터와 학생 종류"></select>
+  </div>
+  <details class="prompt" id="dlg-prompt"></details>
+  <div class="filters">
+    <select id="dlg-card" aria-label="카드"></select>
+    <select id="dlg-level" aria-label="수준"></select>
+    <select id="dlg-student" aria-label="학생"></select>
+  </div>
+  <div class="dlg-layout">
+    <div class="dlg-list" id="dlg-list"></div>
+    <div class="dlg-view" id="dlg-view"><p class="muted">왼쪽 목록에서 대화를 고르세요.</p></div>
+  </div>
+</section>
+
+<!-- 결과 -->
+<section id="tab-results" class="tab" hidden>
+  <h2>결과 표</h2>
+  <div id="results"></div>
+</section>
+
+<!-- 코드 -->
+<section id="tab-code" class="tab" hidden>
+  <h2>핵심 코드</h2>
+  <p>전체 구현(Python) 가운데 가상 학생·장부·반영기·튜터 연결·대화 실행·지표 계산의 핵심 파일 사본입니다. 이 사본만으로는 실행되지 않습니다(다른 모듈과 모델 서버·API가 필요).</p>
+  <div class="code-layout">
+    <ul class="code-list" id="code-list"></ul>
+    <div class="code-view"><p class="muted" id="code-desc"></p><pre class="code" id="code-pre"></pre></div>
+  </div>
+</section>
+
+<!-- 실행·활용 -->
+<section id="tab-usage" class="tab" hidden>
+  <h2>실행 방법</h2>
+  <p class="caution-inline">이 공개 저장소에는 핵심 코드 사본만 있어 아래 명령을 그대로 돌릴 수 없습니다. 아래는 전체 구현 저장소(공개하지 않음)의 실행 안내를 옮긴 것입니다.</p>
+  <ul>
+    <li><b>필요한 것</b>: Python 3.11과 uv, C 컴파일러(clang 19.1.7), 로컬 모델 실행기(llama.cpp)와 Qwen3.8-27B 4비트 모델을 올릴 GPU(실험에서는 GPU 1대), Claude 튜터·반영기를 쓸 때 Anthropic API 키(환경 변수로 주며 저장소에 올리지 않음). 가짜 모델로 도는 시험에는 키와 GPU가 필요 없습니다.</li>
+    <li><b>실행 순서</b>: ① 환경을 만들고(<code>uv sync</code>) 시험을 돌려 확인(<code>uv run pytest</code>, 1019개 통과) ② 로컬 모델 서버를 띄움 ③ 대화 실행기로 튜터를 평가함(예: <code>uv run python -m vstudent.dialogue --client llama --reflector claude --kinds fixed,model --tutors "llm:기본:claude:claude-haiku-5-5" --reps 3 --out runs/새실험.jsonl</code>, 코드를 쓰는 대화는 <code>--code</code>를 더함) ④ <code>vstudent.tutor_metrics</code>로 4차원 점수표를, 코드 대화 기록은 <code>vstudent.code_metrics</code>로 코드 지표를 만듦 ⑤ 비용과 오류율을 확인함.</li>
+  </ul>
+  <h2>주요 기능</h2>
+  <ol>
+    <li><b>새 튜터 끼우기</b>: <code>--tutors</code>에 <code>llm:&lt;지시문 이름&gt;:&lt;클라이언트&gt;</code>로 적음. 지시문은 <code>tutor_prompts.json</code>에 이름을 붙여 더하고, 클라이언트는 Claude 모델 ID 또는 OpenAI 호환 주소(로컬 서버)를 씀. 대본 기준 튜터도 이름으로 함께 돌릴 수 있음. 튜터는 학생의 코드·실행 결과·대화만 보고 카드·장부·정답은 받지 않음. 다른 회사 API의 클라이언트는 없어 코드에 더해야 함.</li>
+    <li><b>코드를 쓰는 가상 학생</b>: <code>--code</code>를 켜면 학생이 작성 과제에 맞춰 직접 쓴 코드로 대화를 시작하고, 튜터의 말로 장부가 '수정'이 되면 코드를 고쳐 씀. 코드 검사기의 실행 결과가 학생의 다음 말에 붙어 튜터에게 보임.</li>
+    <li><b>결과의 재현과 관리</b>: 기록마다 지시문·반영기·대본 해시와 설정이 남아 설정이 다른 기록과 섞이지 않음. 같은 명령을 다시 돌리면 끝난 대화를 건너뛰고 이어 돎. 예산 관문과 오류율 관문을 걸 수 있음.</li>
+  </ol>
+  <p class="muted">비용(실험 기록 기준): Claude Haiku 5.5 튜터·반영기로 출력 예측 대화는 대화당 약 0.3센트, 코드를 쓰는 대화는 대화당 0.32~0.38센트였음.</p>
+
+  <h2>수업 적용 방법(제안)</h2>
+  <p>활용 목적: 학생에게 AI 튜터를 쓰게 하기 전에, 그 튜터가 정답을 바로 주지 않고 약한 힌트부터 단계적으로 주는지를 실제 학생 대신 오개념을 가진 가상 학생으로 미리 점검하게 하는 것입니다. 점검 결과는 가상 학생 위의 비교이며 실제 학생의 학습 효과를 보장하지 않습니다.</p>
+  <ol>
+    <li><b>수업 도입 전 AI 튜터·지시문 후보 비교</b>: 교사가 쓰려는 튜터 지시문 후보를 더해 같은 학생·카드·회차로 돌리고, 4차원 점수와 수준별 점수로 견줌. 이번 실험이 가른 것은 답을 주지 말라는 지시가 있는 튜터와 없는 튜터라, 지시가 비슷한 후보끼리의 차이를 가려내는지는 확인하지 못함.</li>
+    <li><b>카드의 진단·전이 문항을 수업 도입·정리에 활용</b>: 도입에서 진단 문항으로 오개념 보유를 확인하고, 정리에서 전이 문항으로 해소 여부를 점검함. 카드는 성취기준에 연결되어 있음.</li>
+    <li><b>코드를 쓰는 수업 상황의 튜터 점검</b>: 학생이 오개념대로 쓴 코드를 튜터에게 보이고 같은 4차원 지표로 점검함. 작성 과제가 있는 10장에 한정됨.</li>
+    <li><b>예비 교사의 힌트 설계 연습</b>: 예비 교사가 튜터 지시문을 직접 써서 넣고, 4차원 점수와 대화 기록(튜터의 말, 반영기 분류, 장부 변화)을 받아 자기 지시문이 언제 정답을 노출했는지 돌아봄.</li>
+  </ol>
+  <div class="caution" role="note">
+    <h3>적용 시 유의점</h3>
+    <p>위 방법들은 <b>실제 수업이나 교사 연수에 적용해 보지 않았습니다.</b> 이번에 한 것은 가상 학생 위에서 같은 Claude Haiku 5.5에 지시문을 바꾼 튜터들(본실험 2개, 결과를 본 뒤 더한 탐색 2개)을 비교한 실험까지입니다. 교사 정성 평가와 자동 점수의 일치는 확인하지 못했고, 코드 대화 조건의 비계 단계성은 분류 검사 미달로 해석을 보류했습니다. 실행에는 GPU가 있는 PC와 API 키가 필요해 교사가 바로 쓰기에는 설치 부담이 있습니다.</p>
+  </div>
+</section>
+
+</main>
+<footer class="wrap foot">
+  <p>공동체: 소피스트. 이 페이지의 자료는 연구 결과보고서와 실험 기록에서 스크립트(<code>tools/build_site.py</code>)로 뽑았습니다. 이용 조건은 정해지지 않았습니다.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
