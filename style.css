@@ -128,3 +128,17 @@ pre.code .l::before { counter-increment: ln; content: counter(ln); display: inli
   .cardbody dl, .summary dl { grid-template-columns: 1fr; }
   .cardbody dt { margin-top: 6px; }
 }
+
+/* 상세 보고서(report.html) */
+.report h1.rp-title { font-size: 1.3rem; line-height: 1.5; margin: 18px 0 8px; }
+.report p { margin: 8px 0; }
+.report .rp-o { padding-left: 1.2em; text-indent: -1.2em; }
+.report .rp-cap { color: var(--muted); font-size: .9rem; }
+.report .rp-list { margin: 6px 0 10px; padding-left: 1.4em; }
+.report .rp-list li { margin: 4px 0; }
+.rp-toc { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; margin: 14px 0; font-size: .93rem; }
+.rp-toc ul { list-style: none; padding: 0; margin: 6px 0 0; columns: 2 22em; }
+.rp-toc li { break-inside: avoid; margin: 2px 0; }
+.rp-toc li.lv3 { padding-left: 1.2em; font-size: .9rem; }
+.report table { min-width: 0; }
+.report td, .report th { min-width: 5em; }

@@ -33,6 +33,7 @@ python -m http.server 8000
 | `data/results.json` | 점수표에서 읽은 결과 표 |
 | `data/code_index.json`, `code/` | 핵심 소스 사본 14개와 한 줄 설명 |
 | `img/` | 결과보고서의 결과 그림 4개 |
+| `report.html` | 결과보고서 상세판 열람 쪽(표지·회의록을 빼고 팀원 성명을 지움. `tools/build_site.py`가 원고에서 기계로 옮김) |
 | `tools/build_site.py` | 위 자료를 만든 스크립트 |
 
 ## 자료를 고른 규칙

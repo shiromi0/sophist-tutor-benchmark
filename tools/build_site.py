@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -371,6 +372,184 @@ def build_code(repo: Path):
     return lst
 
 
+# ---------------------------------------------------------------- 상세 보고서(report.html)
+
+REPORT_SRC = "결과보고서_상세판_1220.md"
+# 원고 그림 → img/ 파일 이름(앞의 넷은 결과 표 탭과 같은 파일)
+REPORT_FIGS = {
+    "그림/결과_3_코드작성_수준별.png": "fig_write_by_level.png",
+    "그림/결과_3b_코드작성_카드별.png": "fig_write_by_card.png",
+    "그림/결과_1_출력예측_4지표.png": "fig_main_4metrics.png",
+    "그림/결과_2_출력예측_대_코드대화.png": "fig_predict_vs_code.png",
+    "그림/그림1_오개념카드뷰어.png": "fig_card_viewer.png",
+    "그림/그림2_예비실행_지시문비교.png": "fig_pilot_prompts.png",
+}
+REPORT_NOTICE = [
+    "이 쪽은 제출한 결과보고서(요약본)를 줄이기 전의 판(상세판)입니다. 표지와 회의록을 빼고 팀원 성명을 지웠으며, 그 밖의 본문(1~7절)은 원고의 글자와 숫자를 바꾸지 않고 옮겼습니다.",
+    "제출한 결과보고서가 '상세판 ○절'이라고 가리키는 곳이 이 쪽입니다.",
+    "이 판은 공개 페이지를 만들기 전에 쓴 것이라, 6절의 '공개 주소가 없음' 같은 서술은 그때의 상태입니다.",
+    "첫 화면의 '읽을 때의 단서'가 여기에도 그대로 적용됩니다. 모든 결과는 가상 학생 위의 결과이며 실제 학생의 학습 효과를 주장하지 않고, 4.11절의 추가 실험은 본실험 결과를 본 뒤 사람이 아니라 실험 운영 지휘(LLM)가 정해 돌린 탐색입니다.",
+]
+
+
+def report_body_lines(repo: Path):
+    """원고에서 공개할 줄을 (원래 줄 번호, 글) 목록으로 돌려준다.
+    표지(제목 줄만 남김)와 7절 뒤의 구분선·[붙임1] 회의록부터 끝까지를 뺀다."""
+    lines = (repo / REPORT_SRC).read_text(encoding="utf-8").split("\n")
+    title = next(i for i, l in enumerate(lines) if l.startswith("# "))
+    first = next(i for i, l in enumerate(lines) if l.startswith("## 1."))
+    end = next(i for i, l in enumerate(lines) if l.strip() == "[붙임1] 회의록" or l.startswith("**[붙임1]"))
+    while end > 0 and lines[end - 1].strip() in ("", "---"):
+        end -= 1
+    keep = [(title + 1, lines[title])] + [(i + 1, lines[i]) for i in range(first, end)]
+    return keep, {"title": title + 1, "cover": (1, first), "cut_from": end + 1, "n_lines": len(lines)}
+
+
+def team_names(repo: Path):
+    """원고 표지 표의 '참여자' 칸에서 팀원 성명을 읽는다(공개 파일에 성명을 적지 않으려고 빌드 때만 읽음)."""
+    for l in (repo / REPORT_SRC).read_text(encoding="utf-8").split("\n")[:20]:
+        if l.startswith("| 참여자 |"):
+            cell = l.strip().strip("|").split("|")[1]
+            names = [re.sub(r"\(.*?\)", "", x).strip() for x in cell.split(",")]
+            if len(names) < 2 or not all(names):
+                raise SystemExit("참여자 칸을 읽지 못했다")
+            return tuple(names)
+    raise SystemExit("원고 표지에서 참여자 칸을 찾지 못했다")
+
+
+def scrub_names(text: str, names) -> str:
+    """'성명(역할 글)' 꼴은 괄호 안 역할 글만 남긴다. 다른 꼴로 남은 성명은 뒤의 검사에서 실패시킨다."""
+    return re.sub(r"(?:%s)\(([^)]*)\)" % "|".join(map(re.escape, names)), r"\1", text)
+
+
+def md_inline(s: str) -> str:
+    s = s.replace("\\~", "~")
+    out, parts = [], s.split("`")
+    for i, p in enumerate(parts):
+        p = html_escape(p)
+        if i % 2 == 1:
+            out.append("<code>" + p + "</code>")
+        else:
+            out.append(re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", p))
+    return "".join(out)
+
+
+def html_escape(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def md_table(rows):
+    def cells(l):
+        return [c.strip() for c in l.strip().strip("|").split("|")]
+    head = cells(rows[0])
+    body = [cells(r) for r in rows[2:]]
+    h = "<div class='tbl-wrap'><table><tr>" + "".join("<th>%s</th>" % md_inline(c) for c in head) + "</tr>"
+    for r in body:
+        h += "<tr>" + "".join("<td>%s</td>" % md_inline(c) for c in r) + "</tr>"
+    return h + "</table></div>"
+
+
+def build_report(repo: Path):
+    keep, info = report_body_lines(repo)
+    names = team_names(repo)
+    imgdir = SITE / "img"
+    for src, out in REPORT_FIGS.items():
+        shutil.copy2(repo / src, imgdir / out)
+    toc, html, i = [], [], 0
+    stats = {"tables": 0, "figures": 0, "html_tables": 0}
+    lines = [(n, scrub_names(l, names)) for n, l in keep]
+    while i < len(lines):
+        n, l = lines[i]
+        if not l.strip():
+            i += 1
+            continue
+        if l.startswith("|"):
+            j = i
+            while j < len(lines) and lines[j][1].startswith("|"):
+                j += 1
+            html.append(md_table([x[1] for x in lines[i:j]]))
+            stats["tables"] += 1
+            i = j
+            continue
+        if l.startswith("<table"):
+            raise SystemExit(f"원고 {n}줄: 본문 안 HTML 표는 변환하지 않는다(확인 필요)")
+        if l.startswith("- "):
+            j = i
+            items = []
+            while j < len(lines) and lines[j][1].startswith("- "):
+                items.append("<li>%s</li>" % md_inline(lines[j][1][2:]))
+                j += 1
+            html.append("<ul class='rp-list'>" + "".join(items) + "</ul>")
+            i = j
+            continue
+        m = re.match(r"!\[(.*)\]\((.+)\)$", l)
+        if m:
+            out = REPORT_FIGS[m.group(2)]
+            html.append("<figure class='fig'><img src='img/%s' alt='%s' loading='lazy'></figure>" % (out, html_escape(m.group(1))))
+            stats["figures"] += 1
+        elif l.startswith("# "):
+            html.append("<h1 class='rp-title'>%s</h1>" % md_inline(l[2:]))
+        elif l.startswith("## "):
+            sid = "s" + re.match(r"(\d+)", l[3:]).group(1)
+            toc.append((sid, l[3:], 2))
+            html.append("<h2 id='%s'>%s</h2>" % (sid, md_inline(l[3:])))
+        elif l.startswith("□ "):
+            m2 = re.match(r"□ (\d+)\.(\d+) ", l)
+            if m2:
+                sid = "s%s-%s" % (m2.group(1), m2.group(2))
+                toc.append((sid, l[2:], 3))
+                html.append("<h3 id='%s'>%s</h3>" % (sid, md_inline(l)))
+            else:
+                html.append("<h3>%s</h3>" % md_inline(l))
+        elif l.startswith("ㅇ "):
+            html.append("<p class='rp-o'>%s</p>" % md_inline(l))
+        elif re.match(r"그림 \d+\. ", l):
+            html.append("<p class='rp-cap'>%s</p>" % md_inline(l))
+        else:
+            html.append("<p>%s</p>" % md_inline(l))
+        i += 1
+    tochtml = "<nav class='rp-toc' aria-label='차례'><b>차례</b><ul>" + "".join(
+        "<li class='lv%d'><a href='#%s'>%s</a></li>" % (lv, sid, md_inline(t)) for sid, t, lv in toc) + "</ul></nav>"
+    notice = "<div class='caution' role='note'><h3>이 쪽을 읽기 전에</h3><ul>" + "".join(
+        "<li>%s</li>" % html_escape(x) for x in REPORT_NOTICE) + "</ul></div>"
+    page = f"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결과보고서 상세판 — 가상 학생으로 AI 튜터의 힌트 제공을 견주는 벤치마크</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<p class="kicker"><a href="index.html">← 실험 기록 열람 페이지로</a></p>
+</div></header>
+<main class="wrap report">
+{notice}
+{tochtml}
+{chr(10).join(html)}
+</main>
+<footer class="wrap foot"><p>공동체: 소피스트. 이 쪽은 <code>tools/build_site.py</code>가 결과보고서 상세판 원고에서 기계로 옮긴 것입니다. 이용 조건은 정해지지 않았습니다.</p></footer>
+</body>
+</html>
+"""
+    for name in names:
+        if name in page:
+            raise SystemExit("report.html에 팀원 성명이 남았다")
+    (SITE / "report.html").write_text(page, encoding="utf-8")
+    return {**info, **stats, "toc": len(toc)}
+
+
+def check_no_names(repo: Path):
+    """공개_페이지 전체(그림 제외)에서 팀원 성명이 0건인지 본다. 0건이 아니면 실패한다."""
+    names = team_names(repo)
+    for p in SITE.rglob("*"):
+        if p.is_file() and p.suffix.lower() != ".png":
+            t = p.read_text(encoding="utf-8", errors="replace")
+            if any(name in t for name in names):
+                raise SystemExit(f"{p.relative_to(SITE)}에 팀원 성명이 있다")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=str(SITE.parent))
@@ -384,10 +563,13 @@ def main():
     print("cards", cards["meta"]["n"])
     build_results(runs, repo)
     print("results ok")
+    print("report", build_report(repo))
     print("code", len(build_code(repo)))
     idx = build_dialogues(repo, runs)
     print("dialogue groups", len(idx["groups"]), "shown", sum(g["n"] for g in idx["groups"]),
           "total", sum(g["total"] for g in idx["groups"]))
+    check_no_names(repo)
+    print("team names: 0")
 
 
 if __name__ == "__main__":
